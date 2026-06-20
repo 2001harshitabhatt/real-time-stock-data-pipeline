@@ -1,0 +1,13 @@
+.DS_Store
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.idea/
+.vscode/
+target/
+node_modules/
+dist/
+.angular/
+coverage/
+*.log

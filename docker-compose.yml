@@ -1,0 +1,110 @@
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    container_name: stock-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: stock-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_INTERNAL://kafka:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT_INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: stock-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-market_data}
+      POSTGRES_USER: ${POSTGRES_USER:-market_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-market_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-market_user} -d ${POSTGRES_DB:-market_data}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ingestion-service:
+    build:
+      context: ./ingestion-service
+    container_name: stock-ingestion-service
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_TOPIC: ${KAFKA_TOPIC:-stock-events}
+      POLL_INTERVAL: ${POLL_INTERVAL:-15}
+      STOCK_SYMBOLS: ${STOCK_SYMBOLS:-AAPL,MSFT,GOOG,AMZN,TSLA,NVDA,META}
+    restart: unless-stopped
+
+  spark-streaming:
+    build:
+      context: ./spark-streaming
+    container_name: stock-spark-streaming
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_TOPIC: ${KAFKA_TOPIC:-stock-events}
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-market_data}
+      POSTGRES_USER: ${POSTGRES_USER:-market_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-market_password}
+      SPARK_CHECKPOINT_DIR: /tmp/spark-checkpoints/stock-events
+    restart: unless-stopped
+
+  springboot-api:
+    build:
+      context: ./springboot-api
+    container_name: stock-springboot-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-market_data}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-market_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-market_password}
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+  angular-dashboard:
+    build:
+      context: ./angular-dashboard
+    container_name: stock-angular-dashboard
+    depends_on:
+      - springboot-api
+    ports:
+      - "4200:80"
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

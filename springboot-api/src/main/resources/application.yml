@@ -1,0 +1,17 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: market-data-api
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/market_data}
+    username: ${SPRING_DATASOURCE_USERNAME:market_user}
+    password: ${SPRING_DATASOURCE_PASSWORD:market_password}
+    driver-class-name: org.postgresql.Driver
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
