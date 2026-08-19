@@ -50,10 +50,14 @@ public class MarketDataRepository {
     public List<ArbitrageSignal> arbitrageSignals() {
         return jdbcTemplate.query(
                 """
-                SELECT symbol, price, previous_close, change_percent, event_time
+                SELECT (symbol_a || '/' || symbol_b) AS symbol,
+                       spread AS price,
+                       price_a AS previous_close,
+                       relative_strength AS change_percent,
+                       signal_time AS event_time
                 FROM arbitrage_signals
-                WHERE change_percent IS NOT NULL
-                ORDER BY ABS(change_percent) DESC, symbol
+                WHERE relative_strength IS NOT NULL
+                ORDER BY ABS(relative_strength) DESC, symbol_a
                 """,
                 this::mapArbitrageSignal
         );

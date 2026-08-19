@@ -59,8 +59,9 @@ services:
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KAFKA_TOPIC: ${KAFKA_TOPIC:-stock-events}
-      POLL_INTERVAL: ${POLL_INTERVAL:-15}
-      STOCK_SYMBOLS: ${STOCK_SYMBOLS:-AAPL,MSFT,GOOG,AMZN,TSLA,NVDA,META}
+      # 5-second poll across 50 symbols => ~10 events/sec steady-state
+      POLL_INTERVAL: ${POLL_INTERVAL:-5}
+      STOCK_SYMBOLS: ${STOCK_SYMBOLS:-AAPL,MSFT,GOOGL,AMZN,META,TSLA,NVDA,JPM,V,JNJ,WMT,PG,UNH,HD,DIS,MA,BAC,NFLX,ADBE,CRM,PFE,TMO,ABT,ACN,DHR,COST,AVGO,NKE,TXN,NEE,LIN,HON,PM,IBM,QCOM,INTU,AMGN,LOW,SBUX,GS,CAT,RTX,SPGI,ELV,AXP,MS,BLK,PGR,UNP,INTC}
     restart: unless-stopped
 
   spark-streaming:
@@ -79,6 +80,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-market_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-market_password}
       SPARK_CHECKPOINT_DIR: /tmp/spark-checkpoints/stock-events
+      # Micro-batch every 2 s => sub-2-second end-to-end latency
+      TRIGGER_INTERVAL: ${TRIGGER_INTERVAL:-2 seconds}
     restart: unless-stopped
 
   springboot-api:

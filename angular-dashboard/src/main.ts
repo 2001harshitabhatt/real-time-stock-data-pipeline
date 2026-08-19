@@ -2,7 +2,7 @@ import { AsyncPipe, CurrencyPipe, DatePipe, DecimalPipe, NgClass } from '@angula
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { catchError, interval, map, of, shareReplay, startWith, switchMap } from 'rxjs';
+import { catchError, forkJoin, interval, map, of, shareReplay, startWith, switchMap } from 'rxjs';
 
 interface StockPrice {
   symbol: string;
@@ -139,12 +139,15 @@ class AppComponent {
   readonly viewModel$ = interval(5000).pipe(
     startWith(0),
     switchMap(() =>
-      this.http.get<StockPrice[]>('/api/stocks/latest').pipe(
-        switchMap((prices) =>
-          this.http.get<ArbitrageSignal[]>('/api/arbitrage/signals').pipe(
-            map((signals) => ({ prices, signals, healthy: true }))
-          )
-        ),
+      forkJoin({
+        prices: this.http.get<StockPrice[]>('/api/stocks/latest').pipe(catchError(() => of([]))),
+        signals: this.http.get<ArbitrageSignal[]>('/api/arbitrage/signals').pipe(catchError(() => of([]))),
+      }).pipe(
+        map(({ prices, signals }) => ({
+          prices,
+          signals,
+          healthy: prices.length > 0,
+        })),
         catchError(() => of({ prices: [], signals: [], healthy: false }))
       )
     ),
