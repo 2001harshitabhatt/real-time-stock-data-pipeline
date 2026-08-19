@@ -202,8 +202,6 @@ docker exec -i stock-postgres psql -U market_user -d market_data < sql/0003_veri
 │   ├── 0001_add_unique_event_id.sql
 │   ├── 0002_create_dedup_index.sql
 │   └── 0003_verify_dedup.sql
-├── ARCHITECTURE.md           # In-depth architectural documentation
-├── BUILD_AND_RUN_STEPS.md    # Step-by-step runbook & verification guide
 ├── docker-compose.yml        # Multi-container orchestration
 └── README.md                 # Project overview and tech stack specification
 ```
